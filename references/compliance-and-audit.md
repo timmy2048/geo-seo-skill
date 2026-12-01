@@ -71,6 +71,8 @@ Run this against every public host (for example `https://example.com` and `https
 - [ ] AI crawler / AI-search / AI-user / OpenAI-agent blocks are off for the public site
 - [ ] No custom WAF rule challenges crawler user-agents or known crawler ASNs on marketing or docs paths
 - [ ] `./scripts/check-crawlers.sh https://example.com` (and every other public host) completes with `200` or an intentional canonical redirect, no `cf-mitigated`, and a homepage body that is not near-empty
+- [ ] If you enabled Cloudflare Search for Agents: the homepage HTML includes `<meta name="agent:endpoint">`, and `GET /.well-known/search?q=test` is answered by Cloudflare (a short-lived `503 Search isn't ready yet.` is acceptable while the first crawl runs). This complements, and does not replace, GSC / Bing / Yandex sitemap submission
+- [ ] Cloudflare Markdown for Agents (`content_converter`) is enabled only on a plan that actually supports it (Pro, Business, Enterprise, or SSL for SaaS — not a Free zone). If it is on, `curl -H "Accept: text/markdown"` returns `Content-Type: text/markdown`
 
 ### Webmaster tools
 
@@ -93,6 +95,7 @@ Skip this section if you use a single host with locale prefixes and reciprocal `
 - [ ] Off-site English (or primary-language) tutorials link only to the primary host
 - [ ] Off-site regional tutorials link only to the regional host
 - [ ] Search-console properties and sitemaps were submitted per host (or via one DNS domain property that then has both sitemaps)
+- [ ] If the two hosts share one Cloudflare zone, Search for Agents is **off**, or you have verified that the regional host does not receive an `agent:endpoint` that points at the apex / a shared zone index, and that regional URLs are not mixed into the apex search results. When in doubt, leave the zone toggle off or put the regional host on its own zone
 
 ## Live command pass
 
@@ -109,6 +112,15 @@ curl -sS -A "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.
 # Confirm robots and sitemap are served as documents, not interstitials
 curl -sSI https://example.com/robots.txt
 curl -sSI https://example.com/sitemap.xml
+
+# If Search for Agents is enabled, confirm discovery metadata and the search endpoint
+curl -sS https://example.com/ | grep -E 'agent:endpoint|agent:method'
+curl -sS -D- "https://example.com/.well-known/search?q=test" | head
+# Optional: HTTP QUERY
+# curl -sS -X QUERY "https://example.com/.well-known/search" -H "Content-Type: text/plain" --data "test" | head
+
+# Markdown for Agents is plan-gated; only expect text/markdown on Pro+ / SSL for SaaS
+curl -sS -D- -H "Accept: text/markdown" https://example.com/ | head
 ```
 
 Read the raw bodies, not just the status codes. A `200` challenge page or an empty app shell is a fail.

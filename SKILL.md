@@ -186,7 +186,67 @@ Interpret the table as follows:
 - `cf-mitigated`, a challenge interstitial, `403`, `429`, `x-robots-tag: noindex` (or `none`) on a public URL: fix before anything else
 - A `200` homepage of only a few hundred bytes: likely a JS shell or an empty error page — fix the HTML, not the crawler list
 
-### 2.2 Google Search Console
+### 2.2 Cloudflare Search for Agents and Markdown for Agents
+
+These two Cloudflare toggles help AI agents read your site after they arrive. They **complement** Google, Bing, and Yandex indexing — they do not replace webmaster-tool verification or sitemaps.
+
+**Search for Agents** is available on all plans, including Free, and is subject to [AI Search limits and the included monthly allotment](https://developers.cloudflare.com/ai-search/platform/limits-pricing/) (ingestion tokens, index storage, and queries). It is a zone setting. In the dashboard: open the zone Overview and turn on Search for Agents under Quick Actions. Via API:
+
+```bash
+# GET or PATCH /zones/{zone_id}/settings/search_for_agents
+# Body: { "value": "on" }
+```
+
+Turning it on creates an AI Search instance named `search-for-agents-<ZONE_ID>` in the `default` namespace, with `https://example.com` as the website source. Cloudflare then:
+
+- Injects discovery metadata into the HTML `<head>`:
+
+```html
+<meta name="agent:instructions" content="Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown." />
+<meta name="agent:endpoint" content="https://example.com/.well-known/search?q={query}" />
+<meta name="agent:method" content="GET" />
+<meta name="agent:documentation" content="https://developers.cloudflare.com/ai-search/how-to/search-for-agents/" />
+```
+
+- Exposes a site search endpoint that returns retrieved Markdown chunks, not a generated answer:
+
+```bash
+curl --get "https://example.com/.well-known/search" --data-urlencode "q=How do I verify webhook signatures?"
+
+curl -X QUERY "https://example.com/.well-known/search" \
+  --header "Content-Type: text/plain" \
+  --data "How do I verify webhook signatures?"
+```
+
+Right after you enable it, `/.well-known/search` may return `503` with a body such as `Search isn't ready yet.` Wait for the first crawl to finish before judging results. Default crawl settings include Discover parsing, a 24-hour sync, hybrid search, and **Include subdomains: Off**. You can later change configurable instance settings (`source_params.web_crawler.discover_options.include_subdomains`, and path globs `include_items` / `exclude_items`). The source URL, embedding model, and some other fields are fixed at creation time. Path globs are not hostname filters.
+
+**Markdown for Agents** converts a single HTML page to Markdown at the edge when the client sends `Accept: text/markdown`. Officially it is available on **Pro, Business, and Enterprise plans, and to SSL for SaaS customers**, at no extra feature charge — not on the Free zone plan. The zone setting is `content_converter`:
+
+```bash
+# Only when the setting is editable for your plan
+# PATCH /zones/{zone_id}/settings/content_converter
+# Body: { "value": "on" }
+```
+
+On a Free zone this setting is present but not editable (`editable: false`). Do not upgrade a plan just to turn it on. When it is enabled, verify with:
+
+```bash
+curl -sS -D- -H "Accept: text/markdown" https://example.com/ | head
+```
+
+A converted response uses `Content-Type: text/markdown; charset=utf-8`. If Search for Agents is also on, the Markdown front matter can include the same `agent.endpoint` discovery block.
+
+**Verified subdomain-isolation caveat.** Search for Agents is a **zone-level** toggle. Live checks after enabling it show that Cloudflare injects the `agent:*` meta tags and intercepts `/.well-known/search` on **proxied hostnames in the zone**, not only the apex. The `agent:endpoint` value uses the **request hostname** (so `https://www.example.com/` may advertise `https://www.example.com/.well-known/search?q={query}`). The underlying instance still defaults to a single source URL (`https://example.com`) with `include_subdomains: false`. That combination is unsafe for strict regional isolation: a host such as `ru.example.com` on the same zone may advertise a search endpoint that is backed by the apex instance and apex index.
+
+Before flipping Search for Agents on a zone that also serves a strict regional host:
+
+1. Confirm whether `https://ru.example.com/` HTML receives `agent:endpoint`, and whether that URL points at `example.com`, at `ru.example.com`, or at a shared zone endpoint
+2. Confirm the instance will not mix `ru.example.com` URLs into `example.com` search results (`include_subdomains` must stay off, and path globs alone cannot express a hostname allowlist)
+3. If either check fails or is still ambiguous, leave the toggle **off**, or move the regional host to its own Cloudflare zone first
+
+This feature does not change the Phase 2 duty to allow crawlers and to submit sitemaps to Google, Bing, and Yandex.
+
+### 2.3 Google Search Console
 
 Prefer a **Domain** property verified with a DNS TXT record so `example.com`, `www.example.com`, and `ru.example.com` are covered by one property. URL-prefix properties are a fallback when you cannot change DNS.
 
@@ -196,13 +256,13 @@ Then:
 2. Inspect a handful of key URLs (homepage, a guide, a FAQ)
 3. After impressions appear, use query-to-page data as described in Phase 5
 
-### 2.3 Bing Webmaster Tools
+### 2.4 Bing Webmaster Tools
 
 Verify the site in Bing Webmaster Tools (you can often import verified properties from Google Search Console). Submit the same sitemaps.
 
 Bing matters for GEO specifically: ChatGPT and Microsoft Copilot grounding lean on Bing's index and, once data exists, on Bing's **AI Performance** reports (Intents and Grounding Query-Page Mapping, including Citation Share). Treat Bing verification as mandatory for this playbook, not optional.
 
-### 2.4 Yandex Webmaster
+### 2.5 Yandex Webmaster
 
 Use Yandex Webmaster for Russian and CIS-focused hosts such as `ru.example.com`.
 
@@ -211,7 +271,7 @@ Use Yandex Webmaster for Russian and CIS-focused hosts such as `ru.example.com`.
 3. If the Sitemap tool is temporarily read-only or errors on submit, do not assume the site is rejected. Record the failure, keep the sitemap valid, and retry on a schedule (every few hours is enough) until the submission is accepted
 4. Do not point a Yandex property at a host whose language and inventory are not actually for that market
 
-### 2.5 Ownership records
+### 2.6 Ownership records
 
 Keep a short internal note of: property type, verification method, sitemap URLs submitted, and the date each submission first succeeded. Do not put DNS tokens, webmaster verification strings, or API keys in this repository or in any public page.
 
