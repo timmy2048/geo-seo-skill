@@ -262,7 +262,31 @@ Verify the site in Bing Webmaster Tools (you can often import verified propertie
 
 Bing matters for GEO specifically: ChatGPT and Microsoft Copilot grounding lean on Bing's index and, once data exists, on Bing's **AI Performance** reports (Intents and Grounding Query-Page Mapping, including Citation Share). Treat Bing verification as mandatory for this playbook, not optional.
 
-### 2.5 Yandex Webmaster
+### 2.5 IndexNow and Cloudflare Crawler Hints
+
+IndexNow is a ping protocol (originated by Microsoft and Yandex) that tells participating search engines a URL was created, updated, or deleted, so they can recrawl it instead of waiting for the next unsolicited crawl. Bing consumes this signal, which matters for GEO because ChatGPT and Microsoft Copilot grounding lean on Bing's index. Yandex is also a participant, so the same pings help Russian and CIS discovery. IndexNow is not a ranking boost by itself, and it does not replace sitemap submission in Bing Webmaster Tools or Yandex Webmaster.
+
+**If the site is on Cloudflare,** enable **Crawler Hints**. It is a free toggle on every plan, including Free. After it is on, Cloudflare watches cache-status `MISS` responses and, for successful responses (it does not report HTTP status codes of 4xx or higher), automatically notifies IndexNow of that exact URL. You do not host a key file or change site code.
+
+Verified API and dashboard notes — do not guess a `crawler_hints` zone setting; it does not exist:
+
+- Dashboard: **Caching → Configuration → Crawler Hints**. Official docs: [Crawler Hints](https://developers.cloudflare.com/cache/advanced-configuration/crawler-hints/).
+- The public Zone Settings API does **not** expose this feature. `GET /zones/{zone_id}/settings/crawler_hints` returns `Undefined zone setting: crawler_hints`. The id is also absent from `GET /zones/{zone_id}/settings`.
+- Read the current state with `GET /zones/{zone_id}/flags` and inspect `result.cache.crawlhints_enabled` (`true` / `false`). The dashboard card is visible when `result.cache.crawlhints_card` is `true`.
+- Enable it with `POST /zones/{zone_id}/flags/products/cache/changes` and body `{ "feature": "crawlhints_enabled", "value": true }`. A successful response has `"status": "applied"`, `"feature": "crawlhints_enabled"`, `"value": true`, and `"scope": "zone"`. Then re-read `GET /zones/{zone_id}/flags` to confirm `cache.crawlhints_enabled` is `true`.
+- This flags path is not listed in the public OpenAPI or in the Crawler Hints docs, but it is the write endpoint the dashboard uses and it does apply the change. If a token cannot call it, use the dashboard toggle instead.
+
+Crawler Hints is a **zone-level** flag, so it applies to all proxied hostnames on that zone (including a regional host such as `ru.example.com`). Unlike Search for Agents, it does **not** inject a shared search endpoint or convert page bodies. It only pings IndexNow with the URL that missed cache, so notifications are hostname-accurate and do not carry the same cross-host isolation risk. Still mark pages you do not want indexed with `X-Robots-Tag: noindex` or `<meta name="robots" content="noindex">` (or a Response Header Transform Rule). When you flip this flag, do not also change `search_for_agents` or `content_converter`.
+
+**If the site is not on Cloudflare,** use the manual IndexNow fallback:
+
+1. Generate a key and host it as a static file on the same host, for example `https://example.com/{key}.txt`, with the key as the file body. Each public host needs a key file on that host.
+2. When you publish or update a URL, ping a participating endpoint once, for example `https://api.indexnow.org/indexnow?url={url}&key={key}`, or the equivalent Bing / Yandex endpoints. A bulk `POST` to `https://api.indexnow.org/indexnow` can submit up to 10,000 URLs for one host. See [IndexNow](https://www.indexnow.org/).
+3. Do not commit IndexNow keys to a public repository if you treat them as confidential; the key file must still be publicly fetchable on the site so search engines can verify it.
+
+IndexNow does not replace the Phase 2 duty to verify the site and submit sitemaps.
+
+### 2.6 Yandex Webmaster
 
 Use Yandex Webmaster for Russian and CIS-focused hosts such as `ru.example.com`.
 
@@ -271,7 +295,7 @@ Use Yandex Webmaster for Russian and CIS-focused hosts such as `ru.example.com`.
 3. If the Sitemap tool is temporarily read-only or errors on submit, do not assume the site is rejected. Record the failure, keep the sitemap valid, and retry on a schedule (every few hours is enough) until the submission is accepted
 4. Do not point a Yandex property at a host whose language and inventory are not actually for that market
 
-### 2.6 Ownership records
+### 2.7 Ownership records
 
 Keep a short internal note of: property type, verification method, sitemap URLs submitted, and the date each submission first succeeded. Do not put DNS tokens, webmaster verification strings, or API keys in this repository or in any public page.
 
@@ -304,7 +328,27 @@ For a developer API or similar product, build a small, complete set rather than 
 
 Setup and troubleshooting pages should include the exact fields the client shows (base URL, API key, model ID), copy-pasteable examples, and the failure modes you have actually seen. Comparison pages should state trade-offs you are willing to publish; they should not be attack pieces.
 
-### 3.3 Writing standard
+### 3.3 Service and decision page structure
+
+Give each public service, plan, or buyer job **one URL**. Do not cram several products into one long landing page, and do not clone a page that only swaps a synonym in the title.
+
+A key landing or service page should cover, in this order when they apply:
+
+- What the service or job is
+- Who it is for, and who it is not for
+- Pricing or plans, but only when those figures are public and current
+- How it works, including typical turnaround or setup time when you can state it honestly
+- One clear next step (sign up, start a guide, open the docs, or contact support)
+
+Leave a section out rather than inventing it. Regional hosts such as `ru.example.com` get their own pages for the same job, written natively, not a translated dump of the apex page.
+
+### 3.4 Question-style headings and a bottom FAQ
+
+Phrase key `H2` headings as natural questions users actually ask (for example "How do I connect Cursor to Acme API?" or "What happens if a payment fails?"), not as slogan-like labels. Keep the answer in the section that follows the heading.
+
+Put a concise FAQ at the bottom of key landing and service pages. Each question should be a real user question, and each answer should be short and consistent with the rest of the page. Add `FAQPage` JSON-LD only when it matches that visible Q&A exactly — never as hidden extra questions (see Phase 1 schema rules and [references/compliance-and-audit.md](references/compliance-and-audit.md)).
+
+### 3.5 Writing standard
 
 - Lead with the job and the working configuration, then explain why
 - Use the product's real field names and current model IDs; date-stamp any ID list that can change
@@ -313,7 +357,7 @@ Setup and troubleshooting pages should include the exact fields the client shows
 - Native writing for each language — no raw machine translation dumped onto a regional host
 - One canonical URL per job; other languages or regions are equivalents, not new jobs
 
-### 3.4 Compliance guardrails
+### 3.6 Compliance guardrails
 
 Stop and revise if any of the following is true:
 

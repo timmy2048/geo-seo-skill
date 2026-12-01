@@ -46,8 +46,8 @@ All examples use the placeholders `example.com`, `ru.example.com`, and `Acme API
 The five phases in `SKILL.md` are:
 
 1. **Technical and multilingual foundation** — static / SSR HTML, `robots.txt`, canonical sitemaps, `canonical` / `hreflang`, optional strict regional-host isolation, honest JSON-LD (never fake ratings).
-2. **CDN / WAF and webmaster infrastructure** — confirm Cloudflare (or similar) is not blocking AI-search crawlers; optionally enable Cloudflare Search for Agents (all plans, including Free, subject to AI Search limits) and Markdown for Agents (Pro / Business / Enterprise / SSL for SaaS only); verify hostname scoping before using Search for Agents on a zone that also serves a strict regional host such as `ru.example.com`; then verify and submit sitemaps in Google Search Console, Bing Webmaster Tools, and Yandex Webmaster.
-3. **Evidence-led, high-intent content** — build pages around real user jobs (integrations, 401 / 404 troubleshooting, model specs, billing FAQ, comparisons), with strict no-fabrication rules.
+2. **CDN / WAF and webmaster infrastructure** — confirm Cloudflare (or similar) is not blocking AI-search crawlers; optionally enable Cloudflare Search for Agents (all plans, including Free, subject to AI Search limits) and Markdown for Agents (Pro / Business / Enterprise / SSL for SaaS only); verify hostname scoping before using Search for Agents on a zone that also serves a strict regional host such as `ru.example.com`; enable IndexNow (on Cloudflare, the free Crawler Hints toggle automatically notifies Bing and Yandex with no code changes; otherwise host a static IndexNow key file and ping on publish); then verify and submit sitemaps in Google Search Console, Bing Webmaster Tools, and Yandex Webmaster.
+3. **Evidence-led, high-intent content** — build pages around real user jobs (integrations, 401 / 404 troubleshooting, model specs, billing FAQ, comparisons), with one service or decision per page (what it is, who it is and is not for, public pricing, how it works / turnaround, and a clear next step), question-style `H2` headings, a concise FAQ at the bottom of key landing pages, and strict no-fabrication rules.
 4. **Free off-site entities and tutorials** — GitHub Organization, Crunchbase, F6S, Product Hunt, Tracxn, Dealroom, Dev.to, Hashnode (canonical back to first-party), and regional channels such as vc.ru and Habr Sandbox.
 5. **Verification and post-index measurement** — live audits, a 1–2 week index wait, GSC query-to-page work, Bing AI Performance (Citation Share), and periodic checks on ChatGPT, Perplexity, and Grok.
 
@@ -139,8 +139,8 @@ A `200` with a real body, or a `301` / `302` to your canonical host, is a pass. 
 `SKILL.md` 中的五个阶段是：
 
 1. **技术与多语言底座** — 静态 / SSR HTML、`robots.txt`、只含规范 URL 的 sitemap、`canonical` / `hreflang`、可选的严格区域主机隔离、诚实的 JSON-LD（绝不伪造评分）。
-2. **CDN / WAF 与站长基建** — 确认 Cloudflare（或同类产品）没有拦截 AI 搜索爬虫；可按需开启 Cloudflare Search for Agents（所有套餐含 Free，占用 AI Search 免费额度）和 Markdown for Agents（仅 Pro / Business / Enterprise / SSL for SaaS）；若同一 Zone 还托管了需严格隔离的区域站（如 `ru.example.com`），开启 Search for Agents 前必须先核对主机名范围；然后在 Google Search Console、Bing Webmaster Tools、Yandex Webmaster 完成验证并提交 sitemap。
-3. **证据导向的高意图内容** — 围绕真实用户任务写页面（工具接入、401 / 404 排错、模型说明、账单 FAQ、竞品对比），严禁编造事实。
+2. **CDN / WAF 与站长基建** — 确认 Cloudflare（或同类产品）没有拦截 AI 搜索爬虫；可按需开启 Cloudflare Search for Agents（所有套餐含 Free，占用 AI Search 免费额度）和 Markdown for Agents（仅 Pro / Business / Enterprise / SSL for SaaS）；若同一 Zone 还托管了需严格隔离的区域站（如 `ru.example.com`），开启 Search for Agents 前必须先核对主机名范围；启用 IndexNow（在 Cloudflare 上打开免费的 Crawler Hints 即可自动通知 Bing 和 Yandex，无需改站代码；非 Cloudflare 站点则托管静态 IndexNow key 文件并在发布时 ping）；然后在 Google Search Console、Bing Webmaster Tools、Yandex Webmaster 完成验证并提交 sitemap。
+3. **证据导向的高意图内容** — 围绕真实用户任务写页面（工具接入、401 / 404 排错、模型说明、账单 FAQ、竞品对比）；每个服务或决策单独成页（是什么、适合谁/不适合谁、公开价格、如何运作/周期、明确下一步）；关键 `H2` 写成用户会问的问题，并在核心落地页底部放简短 FAQ；严禁编造事实。
 4. **免费站外实体与教程** — GitHub 组织、Crunchbase、F6S、Product Hunt、Tracxn、Dealroom、Dev.to、Hashnode（canonical 指回主站），以及 vc.ru、Habr 沙盒等区域渠道。
 5. **核验与收录后衡量** — 上线实测、等待 1–2 周建索引、GSC 查询到页面的优化、Bing AI Performance（Citation Share），以及在 ChatGPT、Perplexity、Grok 上的定期引用复测。
 

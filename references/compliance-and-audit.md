@@ -50,6 +50,9 @@ Run this against every public host (for example `https://example.com` and `https
 ### HTML quality
 
 - [ ] Main article or landing copy is present in the first HTML response (static or SSR — not a JS-only shell)
+- [ ] Each key landing or service page covers one job: what it is, who it is for and who it is not for, public pricing or plans when applicable, how it works / turnaround, and a clear next step
+- [ ] Key `H2` headings on those pages are phrased as natural questions users actually ask
+- [ ] Key landing and service pages include a concise visible FAQ at the bottom; `FAQPage` JSON-LD is present only when it matches that visible Q&A
 - [ ] Unique `<title>`, meta description, and a single `h1` per indexable URL
 - [ ] Self-referencing `<link rel="canonical">` on every indexable page
 - [ ] `hreflang` pairs are reciprocal and point only at real equivalents; `x-default` is set when you use `hreflang`
@@ -73,11 +76,13 @@ Run this against every public host (for example `https://example.com` and `https
 - [ ] `./scripts/check-crawlers.sh https://example.com` (and every other public host) completes with `200` or an intentional canonical redirect, no `cf-mitigated`, and a homepage body that is not near-empty
 - [ ] If you enabled Cloudflare Search for Agents: the homepage HTML includes `<meta name="agent:endpoint">`, and `GET /.well-known/search?q=test` is answered by Cloudflare (a short-lived `503 Search isn't ready yet.` is acceptable while the first crawl runs). This complements, and does not replace, GSC / Bing / Yandex sitemap submission
 - [ ] Cloudflare Markdown for Agents (`content_converter`) is enabled only on a plan that actually supports it (Pro, Business, Enterprise, or SSL for SaaS — not a Free zone). If it is on, `curl -H "Accept: text/markdown"` returns `Content-Type: text/markdown`
+- [ ] IndexNow is enabled. On Cloudflare, turn on **Crawler Hints** (dashboard: Caching → Configuration; API: `POST /zones/{zone_id}/flags/products/cache/changes` with `{ "feature": "crawlhints_enabled", "value": true }`, then confirm `GET /zones/{zone_id}/flags` shows `cache.crawlhints_enabled: true`). The Zone Settings API does not expose `crawler_hints`. Off Cloudflare, host a static key file on each public host and ping an IndexNow endpoint when URLs are published or updated
 
 ### Webmaster tools
 
 - [ ] Google Search Console: domain property (DNS TXT) preferred; all public sitemaps submitted
 - [ ] Bing Webmaster Tools: site verified; sitemaps submitted (required for later AI Performance data)
+- [ ] IndexNow is active (Cloudflare Crawler Hints, or a host-local key file plus publish-time pings) so Bing and Yandex can be notified of URL changes faster than the next unsolicited crawl
 - [ ] Yandex Webmaster: regional host verified when you have a RU / CIS host; sitemap submitted or a retry job is scheduled if the tool is read-only
 - [ ] Verification tokens and API keys are not committed to a public repository or baked into client-side source control by accident
 
