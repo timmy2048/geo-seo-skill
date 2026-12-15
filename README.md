@@ -14,6 +14,12 @@ All examples use the placeholders `example.com`, `ru.example.com`, and `Acme API
 
 ---
 
+## Evidence-led growth update / 搜索增长与审计升级
+
+The playbook also applies to commerce and tool sites. Start with real keyword demand and fixed-market organic Top 10 evidence, map intents to existing URLs before creating new pages, use n-gram analysis as a diagnostic, and separate independent SEO/GEO reviews from development and release. See [the growth workflow](references/evidence-led-growth.md) for schemas, reviewer prompts, release gates, off-site eligibility and separate readiness/natural-visibility measurement.
+
+本技能也适用于电商与工具站。先研究真实关键词及固定市场自然搜索 Top 10，再按搜索意图匹配现有 URL；词频用于诊断而非排名目标。开发与独立 SEO/GEO 审计分离，区分品牌准备度和无品牌提示的自然推荐测试。详见[增长与审计工作流](references/evidence-led-growth.md)，包含数据字段、审计提示词、发布门禁及站外收录规范。
+
 ## Contents / 目录
 
 - [English](#english)
