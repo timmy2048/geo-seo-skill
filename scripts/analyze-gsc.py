@@ -28,10 +28,10 @@ from pathlib import Path
 from typing import Any
 
 ALIASES = {
-    "query": {"query", "queries", "查询", "搜索查询", "查询字词"},
-    "page": {"page", "pages", "url", "网页", "页面", "着陆页"},
+    "query": {"query", "queries", "top queries", "查询", "搜索查询", "查询字词", "热门查询", "查询数"},
+    "page": {"page", "pages", "top pages", "url", "网页", "页面", "着陆页", "排名靠前的网页", "热门网页"},
     "clicks": {"clicks", "click", "点击次数", "点击量", "点击"},
-    "impressions": {"impressions", "impression", "展示次数", "展示量", "曝光次数", "曝光"},
+    "impressions": {"impressions", "impression", "展示", "展示次数", "展示量", "曝光次数", "曝光"},
     "ctr": {"ctr", "点击率"},
     "position": {"position", "average position", "排名", "平均排名", "位置"},
 }
