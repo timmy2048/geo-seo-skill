@@ -230,3 +230,17 @@ class AuditPagesProxyTests(unittest.TestCase):
                 os.environ.pop("https_proxy", None)
             else:
                 os.environ["https_proxy"] = old
+
+
+class AnalyzeGscChineseHeaderTests(unittest.TestCase):
+    def test_gsc_chinese_export_headers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "查询数.csv"
+            path.write_text(
+                "热门查询,点击次数,展示,点击率,排名\n"
+                "gpt redeem,1,8,12.5%,6.88\n",
+                encoding="utf-8",
+            )
+            result = run(ROOT / "scripts/analyze-gsc.py", path, "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('"impressions": 8', result.stdout)
