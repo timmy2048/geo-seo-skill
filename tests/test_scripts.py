@@ -210,3 +210,23 @@ class CrawlerScriptTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AuditPagesProxyTests(unittest.TestCase):
+    def test_proxy_env_skips_fake_ip_private_check(self):
+        import importlib.util, os
+        spec = importlib.util.spec_from_file_location(
+            "audit_pages", ROOT / "scripts/audit-pages.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        old = os.environ.get("https_proxy")
+        os.environ["https_proxy"] = "http://proxy.invalid:3128"
+        try:
+            # Must not raise even though local DNS may return fake-IP answers.
+            module.validate_url("https://fast520.store/", allow_private=False)
+        finally:
+            if old is None:
+                os.environ.pop("https_proxy", None)
+            else:
+                os.environ["https_proxy"] = old

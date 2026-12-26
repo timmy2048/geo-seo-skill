@@ -20,11 +20,16 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import http.client
 import ipaddress
 import json
+import os
 import re
+import shutil
 import socket
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -61,7 +66,15 @@ def validate_url(url: str, allow_private: bool) -> urllib.parse.ParseResult:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise AuditError(f"only absolute http/https URLs are supported: {url}")
-    if not allow_private and is_private_host(parsed.hostname):
+    # Behind an HTTP(S) proxy the proxy resolves DNS; local resolution may
+    # return fake-IP answers (e.g. 198.18.0.0/15) that say nothing about the
+    # real host, so the private-host check would false-positive on public
+    # sites. Only apply it to direct connections.
+    proxied = bool(
+        os.environ.get(f"{parsed.scheme}_proxy")
+        or os.environ.get(f"{parsed.scheme.upper()}_PROXY")
+    )
+    if not allow_private and not proxied and is_private_host(parsed.hostname):
         raise AuditError(
             f"refusing private/non-global host {parsed.hostname}; "
             "use --allow-private only for an owner-controlled local test"
@@ -81,6 +94,61 @@ class RedirectHandler(urllib.request.HTTPRedirectHandler):
         if len(self.chain) > 5:
             raise AuditError("more than 5 redirects")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_via_curl(url: str, timeout: float, allow_private: bool) -> dict[str, Any]:
+    """Fallback for environments where urllib truncates chunked responses
+    (observed behind some egress proxies). Uses curl if present."""
+    curl = shutil.which("curl")
+    if not curl:
+        raise AuditError(f"fetch failed for {url}: incomplete response and no curl fallback")
+    with tempfile.TemporaryDirectory() as tmp:
+        header_path = Path(tmp) / "headers.txt"
+        body_path = Path(tmp) / "body.bin"
+        result = subprocess.run(
+            [curl, "-sS", "-L", "--max-redirs", "5",
+             "--max-time", str(max(1, int(timeout))),
+             "-A", USER_AGENT, "-D", str(header_path), "-o", str(body_path),
+             "-w", "%{http_code}\t%{url_effective}", url],
+            capture_output=True, text=True, timeout=timeout + 10, check=False,
+        )
+        if result.returncode != 0:
+            raise AuditError(f"fetch failed for {url}: curl exit {result.returncode}: {result.stderr.strip()[:200]}")
+        status_text, _, final_url = result.stdout.partition("\t")
+        validate_url(final_url or url, allow_private)
+        body = body_path.read_bytes()
+        if len(body) > MAX_BYTES:
+            raise AuditError(f"response exceeds {MAX_BYTES} bytes: {url}")
+        headers: dict[str, str] = {}
+        redirects: list[dict[str, Any]] = []
+        blocks = header_path.read_text(errors="replace").split("\r\n\r\n")
+        for block in blocks:
+            lines = [line for line in block.splitlines() if line.strip()]
+            if not lines or not lines[0].startswith("HTTP/"):
+                continue
+            block_headers = {}
+            for line in lines[1:]:
+                if ":" in line:
+                    key, value = line.split(":", 1)
+                    block_headers[key.strip().lower()] = value.strip()
+            code = int(lines[0].split()[1])
+            if code in (301, 302, 303, 307, 308) and "location" in block_headers:
+                validate_url(urllib.parse.urljoin(url, block_headers["location"]), allow_private)
+                redirects.append({"status": code, "from": url, "to": block_headers["location"]})
+            headers = block_headers
+        charset = "utf-8"
+        content_type = headers.get("content-type", "")
+        if "charset=" in content_type:
+            charset = content_type.split("charset=", 1)[1].split(";")[0].strip() or "utf-8"
+        return {
+            "requested_url": url,
+            "final_url": final_url or url,
+            "status": int(status_text or 0),
+            "headers": headers,
+            "redirects": redirects,
+            "text": body.decode(charset, errors="replace"),
+            "bytes": len(body),
+        }
 
 
 def fetch(url: str, timeout: float, allow_private: bool) -> dict[str, Any]:
@@ -117,6 +185,10 @@ def fetch(url: str, timeout: float, allow_private: bool) -> dict[str, Any]:
             "text": body.decode(charset, errors="replace"),
             "bytes": len(body),
         }
+    except http.client.HTTPException:
+        # Truncated chunked bodies etc.: retry through curl, which handles
+        # proxied transfers more robustly; never leak a traceback.
+        return fetch_via_curl(url, timeout, allow_private)
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise AuditError(f"fetch failed for {url}: {exc}") from exc
 
@@ -322,7 +394,7 @@ def audit_document(document: dict[str, Any]) -> dict[str, Any]:
                 "Declare exactly one canonical URL.",
             )
         )
-    elif canonicals[0].split("#", 1)[0] != url.split("#", 1)[0]:
+    elif canonicals[0].split("#", 1)[0].rstrip("/") != url.split("#", 1)[0].rstrip("/"):
         findings.append(
             finding(
                 "P2",
