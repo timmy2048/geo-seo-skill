@@ -46,6 +46,8 @@ Reuse one short fact sheet everywhere:
 
 When a form demands a value you cannot support, skip that site or that field. A thin honest profile beats a complete fictional one.
 
+Keep an entity verification ledger with platform, public URL, owner (official/independent/unknown), name/description/website as displayed, status, last checked date, and next action. Re-check after product, domain, pricing, or positioning changes. Public web indexes such as Common Crawl may be used as a free diagnostic for which domains link to the site, but coverage is partial and a missing result is not proof that no link or entity exists. Do not buy links, chase authority scores, submit to hundreds of directories, or count owned profiles as independent corroboration.
+
 ## Brand entity profiles
 
 ### GitHub Organization

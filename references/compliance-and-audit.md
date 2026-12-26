@@ -26,6 +26,13 @@ These rules are not optional. If a page fails one of them, do not ship it and do
 - Translations are native-quality; unedited machine translation does not ship
 - Dates (`lastmod`, "updated on", model-ID lists) are real or omitted
 
+**Answer and entity integrity**
+
+- Key answers name the entity/product, give the direct answer before caveats, and state scope/date/source where the claim can change
+- Name, description, official URL, logo, and contact route agree across the site, schema, and owned profiles; leave unsupported fields blank
+- `llms.txt` and similar discovery files are optional, must mirror canonical public inventory, and are never scored or promised to improve citation
+- Review substantial hidden text, invisible Unicode, HTML comments, and third-party embeds for prompt injection or cloaking; legitimate collapsed UI should be identifiable as such
+
 **Off-site integrity**
 
 - Republished tutorials declare a canonical back to the first-party guide
@@ -67,13 +74,14 @@ Run this against every public host (for example `https://example.com` and `https
 - [ ] FAQ and HowTo markup appears only on matching pages
 - [ ] No rating, review, or invented identity fields
 - [ ] A validator (Rich Results Test or equivalent) reports no blocking errors on a sample of URLs
+- [ ] `scripts/audit-pages.py` on representative URLs (or the sitemap with an explicit page cap) has no unexplained P0/P1 findings; save a snapshot when release drift matters
 
 ### CDN / WAF
 
 - [ ] Bot Fight Mode / equivalent is off for the public site, or crawlers are allowlisted
 - [ ] AI crawler / AI-search / AI-user / OpenAI-agent blocks are off for the public site
 - [ ] No custom WAF rule challenges crawler user-agents or known crawler ASNs on marketing or docs paths
-- [ ] `./scripts/check-crawlers.sh https://example.com` (and every other public host) completes with `200` or an intentional canonical redirect, no `cf-mitigated`, and a homepage body that is not near-empty
+- [ ] `bash scripts/check-crawlers.sh https://example.com` (and every other public host) completes with `200` or an intentional canonical redirect, no `cf-mitigated`, and a homepage body that is not near-empty
 - [ ] If you enabled Cloudflare Search for Agents: the homepage HTML includes `<meta name="agent:endpoint">`, and `GET /.well-known/search?q=test` is answered by Cloudflare (a short-lived `503 Search isn't ready yet.` is acceptable while the first crawl runs). This complements, and does not replace, GSC / Bing / Yandex sitemap submission
 - [ ] Cloudflare Markdown for Agents (`content_converter`) is enabled only on a plan that actually supports it (Pro, Business, Enterprise, or SSL for SaaS — not a Free zone). If it is on, `curl -H "Accept: text/markdown"` returns `Content-Type: text/markdown`
 - [ ] IndexNow is enabled. On Cloudflare, turn on **Crawler Hints** (dashboard: Caching → Configuration; API: `POST /zones/{zone_id}/flags/products/cache/changes` with `{ "feature": "crawlhints_enabled", "value": true }`, then confirm `GET /zones/{zone_id}/flags` shows `cache.crawlhints_enabled: true`). The Zone Settings API does not expose `crawler_hints`. Off Cloudflare, host a static key file on each public host and ping an IndexNow endpoint when URLs are published or updated
@@ -107,8 +115,13 @@ Skip this section if you use a single host with locale prefixes and reciprocal `
 After deploy, run at least this set (adjust hosts and paths):
 
 ```bash
-# Multi-crawler audit of the public hosts
-./scripts/check-crawlers.sh https://example.com https://ru.example.com
+# Multi-crawler audit of the public hosts (strict = fail on warnings)
+bash scripts/check-crawlers.sh --strict https://example.com https://ru.example.com
+
+# Page evidence, internal-link sample, schema/FAQ parity, and snapshot diff
+python3 scripts/audit-pages.py --sitemap https://example.com/sitemap.xml --max-pages 50 --strict
+python3 scripts/audit-pages.py https://example.com/ --snapshot-out /tmp/geo-snapshot.json
+python3 scripts/audit-pages.py https://example.com/ --diff /tmp/geo-snapshot.json
 
 # Spot-check that the homepage is not a JS shell
 curl -sS -A "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" \
@@ -144,8 +157,8 @@ Do not judge GEO performance on day one. Use this review once search consoles ha
 
 ### Search performance (when impressions exist)
 
-- [ ] In GSC, list queries where pages sit in positions **8–20** — improve those specific pages first
-- [ ] In GSC, list queries with **high impressions and low CTR** — rewrite titles and meta descriptions
+- [ ] Export matching current/previous GSC periods and run `scripts/analyze-gsc.py`; inspect position 8–20 candidates, CTR outliers, possible cannibalization, and collapsed queries/pages before changing URLs
+- [ ] Record Google generative-AI aggregates, hidden-query arithmetic, and GA4 AI referrals separately; never relabel one as citation share
 - [ ] Confirm query-to-page mapping: commercial or "how to" queries should land on the page built for that job
 - [ ] Do not create a new article that targets the same job as an existing URL just to chase a query
 
