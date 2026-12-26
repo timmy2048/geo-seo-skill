@@ -14,7 +14,9 @@ Supporting files:
 - [references/evidence-led-growth.md](references/evidence-led-growth.md) — required workflow for keyword/SERP research, URL decisions, independent SEO/GEO reviews, real-device checks, release gates and measurement
 - [references/offsite-channels.md](references/offsite-channels.md) — free off-site profile and tutorial playbook
 - [references/compliance-and-audit.md](references/compliance-and-audit.md) — pre-deploy and 14-day checklists
-- [scripts/check-crawlers.sh](scripts/check-crawlers.sh) — live multi-crawler HTTP audit
+- [scripts/check-crawlers.sh](scripts/check-crawlers.sh) — live multi-crawler HTTP audit; `--json` for machine-readable evidence and `--strict` for CI-style hard failures
+- [scripts/audit-pages.py](scripts/audit-pages.py) — dependency-free page/sitemap evidence audit with snapshot diff; reports findings, never an aggregate score
+- [scripts/analyze-gsc.py](scripts/analyze-gsc.py) — deterministic diagnostics from owner-exported Search Console CSV files; no credentials or paid API required
 
 ## Operating principles
 
@@ -23,7 +25,8 @@ Supporting files:
 3. **Intent is the unit of work, not isolated keywords.** Build pages that answer a real decision, setup, or troubleshooting job. One clear job per URL.
 4. **First-party pages are canonical.** Off-site tutorials may be republished, but they must point `rel="canonical"` / Original Article URL back to the first-party guide.
 5. **Regional isolation is optional but, if chosen, must be strict.** A host such as `ru.example.com` should not leak navigation, sitemaps, or off-site links into another host's inventory.
-6. **New sites need time.** A chat product's "browse this URL" tool failing on a domain that was registered this week is not proof of a block. Confirm live crawler HTTP access first, then wait 1–2 weeks for indexing before judging citation performance.
+6. **Measure with first-party evidence, not a synthetic score.** Separate crawlability, indexation, search performance, AI referrals, and sampled citations. A checklist pass rate is not a ranking or citation probability.
+7. **New sites need time.** A chat product's "browse this URL" tool failing on a domain that was registered this week is not proof of a block. Confirm live crawler HTTP access first, then wait 1–2 weeks for indexing before judging citation performance.
 
 ## Phase 1 — Technical and multilingual foundation
 
@@ -158,6 +161,17 @@ Minimal, honest product example:
 
 Include `offers` only when the public price is real and current. Prefer a visible FAQ on the page (also marked up) over stuffing invisible Q&A into JSON-LD.
 
+### 1.7 llms.txt is optional documentation, not a GEO lever
+
+An `llms.txt` file may help some tools discover a curated set of public docs, but it is not a substitute for crawlable HTML, a sitemap, or webmaster verification, and there is no reliable basis for promising that it improves rankings or AI citations. If you publish one:
+
+- Keep it short, factual, and limited to canonical public URLs
+- Generate it from the same inventory as the sitemap/docs navigation so it cannot drift silently
+- Do not score its presence, stuff it with claims, or list private/staging URLs
+- Treat a missing `llms.txt` as neutral, not as an audit failure
+
+The same rule applies to experimental agent-discovery files: useful only when a real consumer reads them and the content stays accurate.
+
 ## Phase 2 — CDN / WAF and webmaster infrastructure
 
 ### 2.1 Confirm the CDN is not blocking AI-search crawlers
@@ -175,7 +189,9 @@ A rule that is useful on an app dashboard can be disastrous on the public site. 
 Then run a live check, not a dashboard screenshot:
 
 ```bash
-./scripts/check-crawlers.sh https://example.com https://ru.example.com
+bash scripts/check-crawlers.sh https://example.com https://ru.example.com
+# CI / release gate: machine-readable rows and a non-zero exit on warnings
+bash scripts/check-crawlers.sh --json --strict https://example.com
 ```
 
 The script requests `/`, `/robots.txt`, and `/sitemap.xml` as `ChatGPT-User`, `OAI-SearchBot`, `GPTBot`, `PerplexityBot`, `ClaudeBot`, `Googlebot`, `Bingbot`, and `YandexBot`. It reports the HTTP status, redirect target, payload size, and any `cf-mitigated` or `x-robots-tag` header. It does not follow redirects.
@@ -351,6 +367,8 @@ Leave a section out rather than inventing it. Regional hosts such as `ru.example
 
 Phrase key `H2` headings as natural questions users actually ask (for example "How do I connect Cursor to Acme API?" or "What happens if a payment fails?"), not as slogan-like labels. Keep the answer in the section that follows the heading.
 
+Make key answer blocks self-contained: name the product/entity, state the direct answer before caveats, include the applicable scope/date and a primary source where a factual claim needs one, and use a list or table when it genuinely clarifies steps or comparisons. This is an editorial clarity check, not a word-count formula or citation score; do not pad paragraphs to hit a supposed optimum.
+
 Put a concise FAQ at the bottom of key landing and service pages. Each question should be a real user question, and each answer should be short and consistent with the rest of the page. Add `FAQPage` JSON-LD only when it matches that visible Q&A exactly — never as hidden extra questions (see Phase 1 schema rules and [references/compliance-and-audit.md](references/compliance-and-audit.md)).
 
 ### 3.5 Writing standard
@@ -359,6 +377,7 @@ Put a concise FAQ at the bottom of key landing and service pages. Each question 
 - Use the product's real field names and current model IDs; date-stamp any ID list that can change
 - Prefer short procedures, tables, and explicit error-to-fix mappings over marketing prose
 - Every factual claim (latency, uptime, model list, company facts) must have a first-party source
+- Keep a proof ledger for reusable facts (value, source, checked date, review date, pages that use it); when a value changes, search the site and off-site profiles for every stale copy before publishing
 - Native writing for each language — no raw machine translation dumped onto a regional host
 - One canonical URL per job; other languages or regions are equivalents, not new jobs
 
@@ -428,18 +447,24 @@ Distinguish these two failures:
 
 | Symptom | Likely cause | Action |
 | --- | --- | --- |
-| `./scripts/check-crawlers.sh` returns `403`, `cf-mitigated`, or a challenge body | The CDN or origin is blocking crawlers **now** | Fix WAF / robots / HTML immediately |
+| `bash scripts/check-crawlers.sh` returns `403`, `cf-mitigated`, or a challenge body | The CDN or origin is blocking crawlers **now** | Fix WAF / robots / HTML immediately |
 | ChatGPT, Perplexity, or another assistant says it cannot fetch a URL, but the script returns `200` | The domain is reachable and probably **not yet indexed** or the assistant's browse tool declined a new host | Wait 1–2 weeks; do not rewrite the stack |
 
 Re-submit sitemaps only if they changed. Do not spam URL Inspection.
 
-### 5.3 Google Search Console
+### 5.3 Google Search Console and GA4
 
 Once query data exists (often not in week one):
 
 - Improve pages sitting in positions **8–20** for relevant queries — these are the cheapest wins
 - Rewrite titles and meta descriptions with **high impressions and low CTR**
 - Check query-to-page mapping: if a commercial query is landing on a weak URL, strengthen that URL or fix internal links; do not create a duplicate page for the same job
+- Export current and previous periods with identical property, filters, country, and device, then run `scripts/analyze-gsc.py` for quick wins, CTR outliers, possible cannibalization, and collapsed queries/pages. Treat every flag as a prompt to inspect intent, not an automatic rewrite/merge instruction
+- Where the account exposes Google's generative-AI search reporting, record it separately from ordinary web results and note its dimensions/limitations; do not invent the query or position behind an aggregate
+- Estimate anonymized (“hidden”) query volume only as property total minus complete query-detail rows for the same dates/filters. If detail exceeds the total, the inputs do not match and the result is unavailable
+- In GA4, segment sessions whose source/referrer identifies an AI assistant and inspect their landing pages. This is post-click referral evidence, not proof of how often the brand was cited or recommended
+
+Confirm the exact property before taking numbers: domain properties, URL-prefix properties, language subdirectories, and regional hosts can silently describe different inventories.
 
 ### 5.4 Bing AI Performance
 
@@ -461,15 +486,17 @@ After 1–2 weeks, and then on a weekly or biweekly cadence, ask ChatGPT, Perple
 
 Do not spam the same prompt twenty times in one sitting and treat the result as a ranking. Use a fixed question list, record the date, and compare month over month.
 
+For each question, take repeated independent samples rather than one answer, and record the denominator before testing. Distinguish four outcomes: cited with a usable source URL, mentioned without citation, not mentioned, and retrieval/tool failure. If an API or interface does not expose sources, record “source not visible” instead of converting a mention into a citation. Keep brand-supplied readiness checks in a separate dataset from unprompted visibility.
+
 ## Agent workflow
 
 When you are asked to apply this playbook to a real product:
 
 1. Inventory current hosts, templates, `robots.txt`, sitemaps, schema, and CDN bot settings
-2. Close Phase 1 and Phase 2 gaps, then prove crawler access with `scripts/check-crawlers.sh`
+2. Close Phase 1 and Phase 2 gaps, then prove crawler access with `scripts/check-crawlers.sh --strict` and inspect representative pages/sitemaps with `scripts/audit-pages.py`; save a snapshot before a release when drift matters
 3. Research real queries and organic SERPs, map intent to existing URLs, and propose a short evidence-backed page list; implement only when authorized
 4. Verify relevant off-site channel eligibility and obtain authorization before creating profiles, submitting listings or publishing tutorials
 5. Hand the owner the 14-day review checklist; schedule Yandex sitemap retries if the tool is read-only
-6. Independently review release evidence, then report GSC, Bing AI Performance, separate readiness/unprompted GEO results and consent-aware conversions — not vanity publish counts
+6. Independently review release evidence, then report GSC (including deterministic CSV diagnostics), Bing AI Performance, GA4 AI referrals, separate readiness/unprompted GEO results and consent-aware conversions — not vanity publish counts or a synthetic score
 
 If a step requires a human (DNS TXT, a 2FA prompt, a residential-IP registration, or a captcha), stop at that step, give the owner the exact URL and the values they must enter, and wait. Do not bypass anti-bot or anti-abuse controls.
